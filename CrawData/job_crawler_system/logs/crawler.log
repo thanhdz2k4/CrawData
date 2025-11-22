@@ -1,0 +1,19 @@
+2025-11-19 12:03:01,587 [config] INFO: File logging enabled: logs/crawler.log
+2025-11-19 12:03:01,588 [config] INFO: Logging configured at INFO level
+2025-11-19 12:03:01,588 [config] INFO: Configuration validated successfully. Enabled sources: topcv
+2025-11-19 12:03:01,596 [config.connections] INFO: Successfully connected to MongoDB at mongodb://localhost:27017
+2025-11-19 14:00:55,964 [config] INFO: File logging enabled: logs/crawler.log
+2025-11-19 14:00:55,964 [config] INFO: Logging configured at INFO level
+2025-11-19 14:00:55,973 [config.connections] INFO: Successfully connected to MongoDB at mongodb://localhost:27017
+2025-11-19 14:00:55,973 [__main__] INFO: MongoDBHelper initialized: raw=job_postings_raw, history=job_postings_history, versioning=True
+2025-11-19 14:00:55,977 [__main__] INFO: Statistics: {'total_jobs': 0, 'active_jobs': 0, 'inactive_jobs': 0, 'latest_crawl_timestamp': None, 'avg_version': 0, 'max_version': 0, 'source': 'all'}
+2025-11-19 14:05:13,035 [config] INFO: File logging enabled: logs/crawler.log
+2025-11-19 14:05:13,035 [config] INFO: Logging configured at INFO level
+2025-11-19 14:05:13,059 [config.connections] INFO: Successfully connected to MongoDB at mongodb://localhost:27017
+2025-11-19 14:05:13,059 [src.utils.database] INFO: MongoDBHelper initialized: raw=job_postings_raw, history=job_postings_history, versioning=True
+2025-11-19 14:05:13,061 [src.utils.database] INFO: Inserted new job posting: https://test.com/job/1 from test
+2025-11-19 14:05:13,062 [src.utils.database] INFO: Content changed for https://test.com/job/1: old_hash=75b1ade1..., new_hash=d8202679...
+2025-11-19 14:05:13,063 [src.utils.database] INFO: Archived document to history: original_id=691d6c29853f88a9b187bc3e, history_id=691d6c29853f88a9b187bc3f
+2025-11-19 14:05:13,063 [src.utils.database] INFO: Updated job posting: https://test.com/job/1 (version 1 -> 2)
+2025-11-19 14:05:13,066 [src.utils.database] INFO: Marked job as inactive: https://test.com/job/1
+2025-11-19 14:05:13,069 [src.utils.database] INFO: Statistics: {'total_jobs': 1, 'active_jobs': 0, 'inactive_jobs': 1, 'latest_crawl_timestamp': datetime.datetime(2025, 11, 19, 7, 5, 13, 62000), 'avg_version': 2.0, 'max_version': 2, 'source': 'test'}

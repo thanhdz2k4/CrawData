@@ -1,0 +1,185 @@
+# Job Crawler System Configuration
+# Cấu hình chung cho hệ thống thu thập dữ liệu tuyển dụng
+
+# MongoDB Configuration
+mongodb:
+  uri: "mongodb://localhost:27017"  # MongoDB connection URI (override bằng biến môi trường)
+  database: "job_crawler_db"
+  collections:
+    raw_data: "job_postings_raw"  # Collection lưu dữ liệu thô
+    history: "job_postings_history"  # Collection lưu lịch sử thay đổi
+    logs: "crawler_logs"  # Collection lưu logs
+  # Connection Pool database
+  max_pool_size: 100
+  min_pool_size: 10
+  connection_timeout_ms: 5000
+  server_selection_timeout_ms: 5000
+
+# Scrapy Configuration
+scrapy:
+  # General Settings
+  concurrent_requests: 16  # Số request đồng thời
+  concurrent_requests_per_domain: 8
+  download_delay: 2  # Delay giữa các request (giây) - tuân thủ đạo đức
+  download_timeout: 30  # Timeout cho mỗi request
+  
+  # Retry Settings
+  retry_enabled: true
+  retry_times: 3
+  retry_http_codes: [500, 502, 503, 504, 408, 429]
+  
+  # User Agent Rotation
+  user_agents:
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+  
+  # Middleware Configuration
+  middlewares:
+    proxy_enabled: true
+    user_agent_rotation_enabled: true
+    cloudflare_bypass_enabled: true
+  
+  # AutoThrottle (Tự động điều chỉnh tốc độ)
+  autothrottle_enabled: true
+  autothrottle_start_delay: 1
+  autothrottle_max_delay: 10
+  autothrottle_target_concurrency: 2.0
+
+# Playwright Configuration (Cho JavaScript rendering)
+playwright:
+  enabled: false  # Chỉ bật khi cần vượt Cloudflare
+  browser: "chromium"  # chromium, firefox, webkit
+  headless: true
+  timeout_ms: 30000
+  # Browser Context Options
+  viewport:
+    width: 1920
+    height: 1080
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+
+# Proxy Configuration
+proxy:
+  enabled: false  # Bật/tắt proxy
+  type: "http"  # http, https, socks5
+  rotation_enabled: true  # Xoay vòng proxy
+  # List of proxy servers (có thể load từ file hoặc API)
+  servers: []
+  # providers:
+  #   - brightdata
+  #   - oxylabs
+
+# Data Quality & Validation
+data_validation:
+  # Minimum required fields
+  required_fields:
+    - url
+    - title
+    - company
+    - source
+  
+  # Content Hash Algorithm
+  hash_algorithm: "sha256"  # md5, sha256
+  
+  # Duplicate Detection
+  check_duplicates: true
+  duplicate_threshold_hours: 24  # Chỉ kiểm tra trùng lặp trong 24h gần nhất
+
+# Crawling Sources Configuration
+sources:
+  topcv:
+    enabled: true
+    name: "TopCV"
+    base_url: "https://www.topcv.vn"
+    start_urls:
+      - "https://www.topcv.vn/tim-viec-lam-moi-nhat"
+    # Custom settings cho TopCV
+    custom_settings:
+      download_delay: 3  # TopCV yêu cầu delay cao hơn
+      concurrent_requests: 8
+    # Pagination
+    max_pages: 100  # Giới hạn số trang thu thập
+    pagination_param: "page"
+    
+  vietnamworks:
+    enabled: false  # Chưa triển khai
+    name: "VietnamWorks"
+    base_url: "https://www.vietnamworks.com"
+    start_urls:
+      - "https://www.vietnamworks.com/tim-viec-lam"
+    custom_settings:
+      download_delay: 2
+      concurrent_requests: 10
+
+# Logging Configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: "%(asctime)s [%(name)s] %(levelname)s: %(message)s"
+  # File logging
+  file_enabled: true
+  file_path: "logs/crawler.log"
+  file_max_bytes: 10485760  # 10MB
+  file_backup_count: 5
+  # MongoDB logging
+  mongodb_enabled: true
+
+# Airflow Integration
+airflow:
+  dag_schedule: "0 7 * * *"  # Cron expression: 7h sáng hàng ngày
+  max_active_runs: 1
+  catchup: false
+  email_on_failure: true
+  email_on_retry: false
+  retries: 3
+  retry_delay_minutes: 5
+
+# Docker Configuration
+docker:
+  network: "job_crawler_network"
+  auto_remove: true  # Tự động xóa container sau khi chạy
+  # Resource limits
+  mem_limit: "2g"  # 2GB RAM
+  cpu_count: 2
+
+# Alert & Monitoring
+alerts:
+  enabled: true
+  # Email alerts
+  email:
+    enabled: false
+    smtp_host: "smtp.gmail.com"
+    smtp_port: 587
+    from_email: "alerts@example.com"
+    to_emails:
+      - "admin@example.com"
+  # Slack alerts
+  slack:
+    enabled: false
+    webhook_url: ""
+  # Alert conditions
+  conditions:
+    min_records_per_run: 10  # Cảnh báo nếu thu thập dưới 10 records
+    max_error_rate: 0.1  # Cảnh báo nếu tỷ lệ lỗi > 10%
+
+# Performance & Optimization
+performance:
+  # Cache settings
+  cache_enabled: false
+  cache_ttl_seconds: 3600
+  
+  # Rate limiting
+  rate_limit:
+    enabled: true
+    requests_per_second: 5
+    requests_per_minute: 200
+  
+  # Batch processing
+  batch_size: 100  # Số records insert vào DB mỗi lần
+
+# Feature Flags
+features:
+  incremental_crawling: true  # Chỉ thu thập dữ liệu mới
+  document_versioning: true  # Lưu lịch sử thay đổi
+  content_deduplication: true  # Loại bỏ nội dung trùng lặp
+  auto_field_extraction: true  # Tự động trích xuất thông tin (NLP)
