@@ -47,6 +47,7 @@ __all__ = [
     'close_connection',
     'setup_indexes',
     'get_mongo_config',
+    'setup_logging',
     'Settings'
 ]
 

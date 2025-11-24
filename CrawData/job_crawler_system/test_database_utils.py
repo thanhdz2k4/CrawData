@@ -12,6 +12,15 @@ Test scenarios:
 6. Get statistics
 """
 
+import sys
+import os
+from pathlib import Path
+
+# Add project directory to Python path
+project_dir = Path(__file__).parent.absolute()
+if str(project_dir) not in sys.path:
+    sys.path.insert(0, str(project_dir))
+
 from datetime import datetime
 from config import setup_logging, get_collection
 from src.utils.database import (
