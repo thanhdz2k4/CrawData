@@ -8,3 +8,7 @@
 2025-11-24 22:18:37,414 [src.utils.database] INFO: Updated job posting: https://test.com/job/1 (version 1 -> 2)
 2025-11-24 22:18:37,423 [src.utils.database] INFO: Marked job as inactive: https://test.com/job/1
 2025-11-24 22:18:37,434 [src.utils.database] INFO: Statistics: {'total_jobs': 1, 'active_jobs': 0, 'inactive_jobs': 1, 'latest_crawl_timestamp': datetime.datetime(2025, 11, 24, 15, 18, 37, 398000), 'avg_version': 2.0, 'max_version': 2, 'source': 'test'}
+2025-11-26 07:34:49,788 [config] INFO: File logging enabled: logs/crawler.log
+2025-11-26 07:34:49,788 [config] INFO: Logging configured at INFO level
+2025-11-26 07:34:49,844 [config.connections] INFO: Successfully connected to MongoDB at mongodb://localhost:27017
+2025-11-26 07:34:49,845 [src.utils.database] INFO: MongoDBHelper initialized: raw=job_postings_raw, history=job_postings_history, versioning=True

@@ -287,6 +287,38 @@ for version in history:
                     └──────────────────┘
 ```
 
+## 🔄 DATA FLOW (FUNCTION-BY-FUNCTION)
+
+| Bước | Hàm/Phương thức | Nhận dữ liệu từ | Trả dữ liệu cho | Vai trò chính |
+|------|-----------------|-----------------|-----------------|----------------|
+| 1 | `config.load_settings()` → `Settings._load_settings()` | `config/settings.yaml` + biến môi trường | Bộ nhớ singleton `Settings` | Đọc toàn bộ cấu hình, merge env (`MONGO_URI`, `LOG_LEVEL`, …). |
+| 2 | `config.get_setting(key)` | Singleton `Settings` | Spider, middleware, pipeline | Trích giá trị cụ thể (ví dụ `scrapy.user_agents`) để các module dùng runtime. |
+| 3 | `config.connections.MongoDBConnectionFactory.get_client()` | Giá trị từ bước 1-2 | `MongoClient` pool | Tạo kết nối MongoDB duy nhất, sẵn sàng cho pipelines/helper. |
+| 4 | `TopCVSpider.start_requests()` (`src/crawlers/topcv/spider.py`) | `self.start_urls` (config) | Scrapy scheduler | Bắn các `scrapy.Request` đầu tiên vào hàng đợi.
+| 5 | Middleware `UserAgentRotationMiddleware.process_request()` | Request từ bước 4 | Request đã gắn header | Chèn User-Agent, headers, proxy (nếu bật) trước khi rời Scrapy. |
+| 6 | `TopCVSpider.parse_job_list(response)` | HTML trang list | `parse_job_list_item()` + Scrapy | Lấy danh sách job sơ bộ, sinh request chi tiết.
+| 7 | `parse_job_list_item(selector)` | Selector từng job list | Dict `{url,title,...}` | `parse_job_list` (gắn vào `meta['list_data']`). |
+| 8 | `TopCVSpider.parse_job_detail(response)` | HTML trang chi tiết + `list_data` | `parse_job_detail()` và `validate_job_item()` | Hợp nhất dữ liệu danh sách + chi tiết, tạo `JobItem`. |
+| 9 | `parse_job_detail(response)` | DOM chi tiết | Dict giàu dữ liệu (title, salary, raw_html, …) | `parse_job_detail` (caller) để map vào `JobItem`. |
+| 10 | `ValidationPipeline.process_item(item)` | `JobItem` từ bước 8 | `CleaningPipeline` | Kiểm tra trường bắt buộc (`url`, `source`), URL hợp lệ; raise `DropItem` nếu thiếu. |
+| 11 | `CleaningPipeline.process_item(item)` | Item hợp lệ | `MongoPipeline` (hoặc pipelines khác) | Chuẩn hóa text, timestamps, list fields. |
+| 12 | `MongoPipeline.process_item(item)` | Item đã clean | `MongoDBHelper.upsert_job()` | Chuyển `ItemAdapter` → dict, gọi helper để ghi DB; cập nhật thống kê `inserted/updated/unchanged`. |
+| 13 | `MongoDBHelper.upsert_job()` → `upsert_job_posting()` (`src/utils/database.py`) | Dict job + collection `raw_data/history` | MongoDB `job_postings_raw`, `job_postings_history` | Tính `content_hash`, so sánh với bản cũ. Nếu mới → insert. Nếu khác → `archive_to_history()` rồi update version. Nếu giống → chỉ cập nhật `last_seen_timestamp`. Trả về bộ `(is_new, doc_id, status)` cho pipeline. |
+| 14 | `archive_to_history(history_collection, original_doc)` | Document cũ từ bước 13 | Collection `history` | Sao lưu bản cũ với `original_id`, `version_timestamp` giúp truy vết thay đổi. |
+| 15 | `MongoPipeline.process_item` (hậu xử lý) | Kết quả từ helper | Logger + Stats | Ghi log `Inserted/Updated/Unchanged`, gắn `_id` vào item để spider khác có thể dùng. |
+
+### Luồng dữ liệu diễn giải
+
+1. **Bootstrap cấu hình**: `load_settings()` nạp file YAML, singleton giữ trong RAM; các lệnh khác (spider, middleware, pipelines) chỉ gọi `get_setting()` để rút phần cần thiết nên tránh IO thừa.
+2. **Khởi động crawler**: `start_requests()` tạo request đầu tiên, middleware xếp chồng chỉnh sửa header/proxy trước khi Scrapy gửi ra ngoài.
+3. **Thu thập danh sách**: `parse_job_list()` xử lý HTML list, giao `parse_job_list_item()` chịu trách nhiệm bóc từng thẻ DOM → dict đơn giản. Dữ liệu này gói vào `meta['list_data']` theo từng request chi tiết để tái sử dụng.
+4. **Phân tích chi tiết**: `parse_job_detail()` dùng parser module để trích mô tả, yêu cầu, lương, kỹ năng; sau đó ghép lại với `list_data` nhằm tránh thiếu trường khi detail không có.
+5. **Pipeline xử lý**: Chuỗi pipeline tuần tự nhận `JobItem` và quyết định có bỏ, clean hay giữ nguyên trước khi giao cho Mongo.
+6. **Lưu trữ & versioning**: `MongoPipeline` gọi `MongoDBHelper.upsert_job()`; helper lấy document hiện tại (nếu có), tính hash và quyết định insert/update/skip. Khi update có thay đổi nội dung, bản cũ được `archive_to_history()` để duy trì lịch sử.
+7. **Kết quả cuối**: `job_postings_raw` giữ snapshot mới nhất (kèm `metadata.version`, `last_seen_timestamp`), `job_postings_history` lưu mọi bản cũ, `crawler_logs` lưu log pipeline nếu bật `LoggingPipeline`.
+
+Nhìn tổng thể, mỗi hàm chỉ nhận loại dữ liệu rõ ràng (config dict, Scrapy request/response, Item dict) và trả kết quả cụ thể cho bước kế tiếp. Điều này giúp truy dấu dễ dàng: muốn biết dữ liệu sai ở đâu chỉ cần xác định hàm nào nhận vào và trả ra bất thường ở chuỗi trên.
+
 ---
 
 ## 🔧 DEVELOPMENT WORKFLOW
